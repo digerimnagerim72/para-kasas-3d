@@ -178,12 +178,39 @@ func _build_world() -> void:
     var neon_magenta := _mat(Color(0.95, 0.08, 0.52), 0.25)
     var neon_lime := _mat(Color(0.62, 0.95, 0.08), 0.2)
     var vivid_gold := _mat(Color(1.0, 0.62, 0.04), 0.35)
+    # Full-height stone masonry: staggered blocks with visible mortar joints.
+    var stone_a := _mat(Color(0.30, 0.34, 0.40))
+    var stone_b := _mat(Color(0.39, 0.42, 0.47))
+    var mortar := _mat(Color(0.10, 0.12, 0.16))
     for side in [-1.0, 1.0]:
-        for z in range(-68, 69, 12):
-            var panel_material: Material = neon_cyan if int((z + 68) / 12) % 3 == 0 else (neon_magenta if int((z + 68) / 12) % 3 == 1 else neon_lime)
-            _visual_box(self, "ColorWallPanel", Vector3(side * 74.48, 18.0, float(z)), Vector3(0.10, 5.8, 8.5), panel_material)
-            _visual_box(self, "WallChevronUpper", Vector3(side * 74.36, 24.0, float(z)), Vector3(0.14, 0.22, 5.8), vivid_gold, Vector3(0, 0, deg_to_rad(24)))
-            _visual_box(self, "WallChevronLower", Vector3(side * 74.36, 12.0, float(z)), Vector3(0.14, 0.22, 5.8), vivid_gold, Vector3(0, 0, deg_to_rad(-24)))
+        for row in range(0, 10):
+            for col in range(0, 30):
+                var z := -72.5 + float(col) * 4.9 + (2.45 if row % 2 == 1 else 0.0)
+                if z > 73.0:
+                    continue
+                var block_mat: Material = stone_a if (row + col) % 3 != 0 else stone_b
+                _visual_box(self, "SideStoneBlock", Vector3(side * 74.48, 2.0 + float(row) * 3.85, z), Vector3(0.20, 3.72, 4.78), block_mat)
+        for z in range(-66, 67, 16):
+            var panel_material: Material = neon_cyan if int((z + 66) / 16) % 3 == 0 else (neon_magenta if int((z + 66) / 16) % 3 == 1 else neon_lime)
+            _visual_box(self, "ColorWallPanel", Vector3(side * 74.20, 18.0, float(z)), Vector3(0.12, 4.8, 7.0), panel_material)
+            _visual_box(self, "WallChevronUpper", Vector3(side * 74.05, 20.8, float(z)), Vector3(0.12, 0.18, 5.0), vivid_gold, Vector3(0, 0, deg_to_rad(24)))
+            _visual_box(self, "WallChevronLower", Vector3(side * 74.05, 15.2, float(z)), Vector3(0.12, 0.18, 5.0), vivid_gold, Vector3(0, 0, deg_to_rad(-24)))
+            var sconce := OmniLight3D.new()
+            sconce.position = Vector3(side * 72.9, 18.0, float(z))
+            sconce.light_color = Color(0.25, 0.82, 1.0) if panel_material == neon_cyan else (Color(1.0, 0.20, 0.58) if panel_material == neon_magenta else Color(0.65, 1.0, 0.22))
+            sconce.light_energy = 2.0
+            sconce.omni_range = 12.0
+            sconce.shadow_enabled = true
+            add_child(sconce)
+            _visual_box(self, "WallLampHousing", Vector3(side * 73.85, 18.0, float(z)), Vector3(0.38, 0.8, 1.1), dark_metal)
+            _visual_box(self, "WallLampLens", Vector3(side * 73.62, 18.0, float(z)), Vector3(0.12, 0.48, 0.72), panel_material)
+    # Back wall receives the same masonry treatment.
+    for row in range(0, 10):
+        for col in range(0, 30):
+            var x := -72.5 + float(col) * 4.9 + (2.45 if row % 2 == 1 else 0.0)
+            if x <= 73.0:
+                var block_mat: Material = stone_a if (row + col) % 3 != 0 else stone_b
+                _visual_box(self, "BackStoneBlock", Vector3(x, 2.0 + float(row) * 3.85, -74.48), Vector3(4.78, 3.72, 0.20), block_mat)
 
     _box(self, "Ceiling", Vector3(0, 40.15, 0), Vector3(150, 0.5, 150), Color(0.15, 0.17, 0.21))
     for x in range(-70, 71, 10):
@@ -238,13 +265,16 @@ func _build_player() -> void:
     player.add_child(collision)
 
     camera = Camera3D.new()
-    camera.position = Vector3(0, 1.58, 0)
+    camera.position = Vector3(0, 2.55, 6.2)
+    camera.rotation.x = deg_to_rad(-12)
     camera.current = true
-    camera.fov = 82.0
+    camera.fov = 72.0
     player.add_child(camera)
+    _build_thief_character()
 
     hand_rig = Node3D.new()
     hand_rig.name = "FirstPersonHand"
+    hand_rig.visible = false
     hand_rig.position = Vector3(0.48, -0.43, -0.72)
     camera.add_child(hand_rig)
     var skin := _mat(Color(0.70, 0.43, 0.27), 0.0)
@@ -306,6 +336,67 @@ func _build_player() -> void:
         hand_rig.add_child(finger_mesh)
     _update_held_tool()
 
+
+
+func _build_thief_character() -> void:
+    # Procedural third-person human silhouette, with a black-and-white striped burglar outfit.
+    var black := _mat(Color(0.025, 0.03, 0.045), 0.05)
+    var white := _mat(Color(0.92, 0.93, 0.96), 0.05)
+    var skin := _mat(Color(0.68, 0.43, 0.29), 0.0)
+    var mask := _mat(Color(0.012, 0.015, 0.022), 0.0)
+    var boots := _mat(Color(0.018, 0.02, 0.025), 0.35)
+    var body := Node3D.new()
+    body.name = "ThiefCharacterModel"
+    player.add_child(body)
+    _visual_box(body, "StripedJacket", Vector3(0, 1.20, 0), Vector3(0.72, 0.78, 0.34), black)
+    for stripe_y in range(0, 6):
+        _visual_box(body, "JacketWhiteStripe", Vector3(0, 0.91 + float(stripe_y) * 0.115, -0.176), Vector3(0.73, 0.045, 0.025), white)
+    _visual_box(body, "Belt", Vector3(0, 0.78, -0.01), Vector3(0.70, 0.09, 0.37), boots)
+    _visual_box(body, "LeftTrouser", Vector3(-0.19, 0.39, 0), Vector3(0.29, 0.70, 0.31), black)
+    _visual_box(body, "RightTrouser", Vector3(0.19, 0.39, 0), Vector3(0.29, 0.70, 0.31), black)
+    _visual_box(body, "LeftBoot", Vector3(-0.19, 0.07, -0.08), Vector3(0.32, 0.16, 0.48), boots)
+    _visual_box(body, "RightBoot", Vector3(0.19, 0.07, -0.08), Vector3(0.32, 0.16, 0.48), boots)
+    _visual_cylinder(body, "Neck", Vector3(0, 1.70, 0), 0.12, 0.18, skin)
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.25
+    head_mesh.height = 0.52
+    head.mesh = head_mesh
+    head.material_override = skin
+    head.position = Vector3(0, 1.96, 0)
+    body.add_child(head)
+    _visual_box(body, "BlackBurglarMask", Vector3(0, 2.00, -0.205), Vector3(0.43, 0.16, 0.08), mask)
+    _visual_box(body, "MaskEyeLeft", Vector3(-0.105, 2.02, -0.252), Vector3(0.055, 0.035, 0.018), white)
+    _visual_box(body, "MaskEyeRight", Vector3(0.105, 2.02, -0.252), Vector3(0.055, 0.035, 0.018), white)
+    _visual_box(body, "BlackCap", Vector3(0, 2.22, 0.015), Vector3(0.52, 0.12, 0.48), black)
+    for side in [-1.0, 1.0]:
+        var upper := MeshInstance3D.new()
+        var upper_mesh := CapsuleMesh.new()
+        upper_mesh.radius = 0.115
+        upper_mesh.height = 0.62
+        upper.mesh = upper_mesh
+        upper.material_override = black
+        upper.position = Vector3(side * 0.43, 1.29, 0)
+        upper.rotation.z = deg_to_rad(-side * 12.0)
+        body.add_child(upper)
+        var lower := MeshInstance3D.new()
+        var lower_mesh := CapsuleMesh.new()
+        lower_mesh.radius = 0.085
+        lower_mesh.height = 0.52
+        lower.mesh = lower_mesh
+        lower.material_override = black
+        lower.position = Vector3(side * 0.48, 0.84, -0.01)
+        lower.rotation.z = deg_to_rad(-side * 8.0)
+        body.add_child(lower)
+        _visual_cylinder(body, "WhiteGloveCuff", Vector3(side * 0.49, 0.59, -0.01), 0.09, 0.12, white)
+        var glove := MeshInstance3D.new()
+        var glove_mesh := SphereMesh.new()
+        glove_mesh.radius = 0.10
+        glove_mesh.height = 0.18
+        glove.mesh = glove_mesh
+        glove.material_override = black
+        glove.position = Vector3(side * 0.49, 0.48, -0.03)
+        body.add_child(glove)
 
 
 func _play_reach_animation() -> void:

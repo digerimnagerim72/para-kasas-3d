@@ -265,16 +265,16 @@ func _build_player() -> void:
     player.add_child(collision)
 
     camera = Camera3D.new()
-    camera.position = Vector3(0, 2.55, 6.2)
-    camera.rotation.x = deg_to_rad(-12)
+    # First-person camera at natural eye height.
+    camera.position = Vector3(0, 1.58, 0)
+    camera.rotation = Vector3.ZERO
     camera.current = true
-    camera.fov = 72.0
+    camera.fov = 82.0
     player.add_child(camera)
-    _build_thief_character()
 
     hand_rig = Node3D.new()
     hand_rig.name = "FirstPersonHand"
-    hand_rig.visible = false
+    hand_rig.visible = true
     hand_rig.position = Vector3(0.48, -0.43, -0.72)
     camera.add_child(hand_rig)
     var skin := _mat(Color(0.70, 0.43, 0.27), 0.0)
@@ -290,6 +290,16 @@ func _build_player() -> void:
     arm.rotation.z = deg_to_rad(-34)
     arm.position = Vector3(0.02, -0.12, 0.08)
     hand_rig.add_child(arm)
+    # White bands are attached to the sleeve so the burglar pattern is visible in first person.
+    for band_index in range(3):
+        var sleeve_band := MeshInstance3D.new()
+        var band_mesh := BoxMesh.new()
+        band_mesh.size = Vector3(0.245, 0.045, 0.245)
+        sleeve_band.mesh = band_mesh
+        sleeve_band.material_override = cuff
+        sleeve_band.rotation.z = deg_to_rad(-34)
+        sleeve_band.position = Vector3(0.02, -0.34 + float(band_index) * 0.18, 0.08)
+        hand_rig.add_child(sleeve_band)
     var torso := MeshInstance3D.new()
     var torso_mesh := BoxMesh.new()
     torso_mesh.size = Vector3(0.62, 0.58, 0.24)

@@ -8,6 +8,7 @@ const TOOL_COST := [0, 80000, 300000, 900000]
 
 var player: CharacterBody3D
 var camera: Camera3D
+var held_tool_root: Node3D
 var wallet := 0
 var carried := 0
 var vault_cash := START_CASH
@@ -274,6 +275,77 @@ func _build_player() -> void:
         finger_mesh.position = Vector3(0.12 + float(finger) * 0.085, -0.48, -0.17)
         finger_mesh.rotation.x = deg_to_rad(-24)
         hand_rig.add_child(finger_mesh)
+    _update_held_tool()
+
+
+func _held_cylinder(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+    var item := MeshInstance3D.new()
+    item.name = node_name
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius
+    mesh.height = height
+    mesh.radial_segments = 32
+    item.mesh = mesh
+    item.material_override = material
+    item.position = pos
+    item.rotation = rot
+    parent.add_child(item)
+    return item
+
+func _held_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+    var item := MeshInstance3D.new()
+    item.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    item.mesh = mesh
+    item.material_override = material
+    item.position = pos
+    item.rotation = rot
+    parent.add_child(item)
+    return item
+
+func _update_held_tool() -> void:
+    if camera == null:
+        return
+    if held_tool_root != null:
+        held_tool_root.queue_free()
+    held_tool_root = Node3D.new()
+    held_tool_root.name = "HeldEquipment"
+    held_tool_root.position = Vector3(0.52, -0.43, -0.88)
+    held_tool_root.rotation_degrees = Vector3(-8, -12, -8)
+    camera.add_child(held_tool_root)
+
+    var metal := _mat(Color(0.42, 0.48, 0.54), 0.82)
+    metal.roughness = 0.28
+    var wood := _mat(Color(0.30, 0.16, 0.075), 0.05)
+    var plastic := _mat(Color(0.08, 0.11, 0.14), 0.12)
+    var yellow := _mat(Color(0.95, 0.58, 0.08), 0.35)
+    var bristle := _mat(Color(0.78, 0.67, 0.43), 0.0)
+
+    match active_tool:
+        0:
+            var glove := MeshInstance3D.new()
+            var glove_mesh := SphereMesh.new()
+            glove_mesh.radius = 0.16
+            glove_mesh.height = 0.24
+            glove.mesh = glove_mesh
+            glove.material_override = _mat(Color(0.72, 0.43, 0.27))
+            glove.position = Vector3(0.0, -0.03, 0.0)
+            held_tool_root.add_child(glove)
+        1:
+            _held_cylinder(held_tool_root, "BucketBody", Vector3(0, -0.05, 0), 0.19, 0.34, yellow, Vector3(deg_to_rad(90), 0, 0))
+            _held_cylinder(held_tool_root, "BucketRim", Vector3(0, 0.12, 0), 0.205, 0.035, metal, Vector3(deg_to_rad(90), 0, 0))
+            _held_cylinder(held_tool_root, "BucketHandle", Vector3(0, 0.23, 0.02), 0.018, 0.34, metal, Vector3(deg_to_rad(90), 0, 0))
+        2:
+            _held_cylinder(held_tool_root, "ShovelHandle", Vector3(0, -0.05, 0), 0.035, 0.78, wood, Vector3(deg_to_rad(18), 0, deg_to_rad(-12)))
+            _held_cylinder(held_tool_root, "ShovelGrip", Vector3(0.02, 0.32, 0.08), 0.055, 0.20, plastic, Vector3(deg_to_rad(18), 0, deg_to_rad(-12)))
+            _held_box(held_tool_root, "ShovelBlade", Vector3(-0.02, -0.43, -0.04), Vector3(0.34, 0.26, 0.045), metal, Vector3(deg_to_rad(-12), 0, deg_to_rad(-8)))
+        3:
+            _held_cylinder(held_tool_root, "BroomHandle", Vector3(0, 0.0, 0), 0.028, 0.92, wood, Vector3(deg_to_rad(20), 0, deg_to_rad(-10)))
+            _held_box(held_tool_root, "BroomHead", Vector3(-0.03, -0.48, -0.02), Vector3(0.43, 0.12, 0.18), plastic)
+            for i in range(9):
+                _held_box(held_tool_root, "Bristle", Vector3(-0.22 + float(i) * 0.047, -0.60, -0.02), Vector3(0.025, 0.16, 0.14), bristle)
 
 func _physics_process(delta: float) -> void:
     if player == null:
@@ -430,12 +502,15 @@ func _deposit_money() -> void:
 func _capacity() -> int:
     return TOOL_CAPACITY[active_tool] * bag_level
 
+
 func _select_tool(level: int) -> void:
     if level > tool_level:
         _set_status("Bu aleti almak için mağazayı aç (TAB).")
         return
     active_tool = level
+    _update_held_tool()
     _set_status("Aktif alet: " + TOOL_NAMES[level])
+
 
 func _buy_tool() -> void:
     if tool_level >= 3:
@@ -449,7 +524,8 @@ func _buy_tool() -> void:
     wallet -= cost
     tool_level = next
     active_tool = next
-    _log(TOOL_NAMES[next] + " satın alındı.")
+    _update_held_tool()
+    _log(TOOL_NAMES[next] + " satın alındı. Yeni ekipman elinde!")
 
 func _upgrade_bag() -> void:
     var cost := 100000 * bag_level
@@ -511,13 +587,17 @@ func _animate_drones(now: float) -> void:
         var angle := now * 1.5 + float(i) * 1.2
         drone_nodes[i].global_position = player.global_position + Vector3(cos(angle) * 2.0, 2.2 + sin(now * 2.0 + i) * 0.25, sin(angle) * 2.0)
 
+
 func _gift_tool_up(count: int, username: String = "İzleyici") -> void:
     tool_level = mini(3, tool_level + count)
     active_tool = tool_level
+    _update_held_tool()
     _log(username + " alet seviyeni yükseltti.")
+
 
 func _gift_tool_down(count: int, username: String = "İzleyici") -> void:
     active_tool = maxi(0, active_tool - count)
+    _update_held_tool()
     _log(username + " alet seviyeni düşürdü.")
 
 func _gift_bag(amount: int, username: String = "İzleyici") -> void:
@@ -561,6 +641,7 @@ func apply_live_event(event: Dictionary) -> void:
         "grinder_lock": _gift_grinder_lock(seconds, username)
         "reset": _reset_game()
 
+
 func _reset_game() -> void:
     for bundle in get_tree().get_nodes_in_group("money_bundles"):
         bundle.queue_free()
@@ -574,6 +655,7 @@ func _reset_game() -> void:
     tool_level = 0
     active_tool = 0
     bag_level = 1
+    _update_held_tool()
     _spawn_initial_cash()
     player.global_position = Vector3(0, 0, 11)
     player.velocity = Vector3.ZERO

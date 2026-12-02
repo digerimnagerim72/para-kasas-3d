@@ -9,6 +9,8 @@ const TOOL_COST := [0, 80000, 300000, 900000]
 var player: CharacterBody3D
 var camera: Camera3D
 var held_tool_root: Node3D
+var hand_rig: Node3D
+var reach_tween: Tween
 var vacuum_pull_timer := 0.0
 var wallet := 0
 var carried := 0
@@ -148,43 +150,43 @@ func _build_world() -> void:
     sun.rotation_degrees = Vector3(-48, -28, 0)
     sun.light_energy = 1.05
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 38.0
+    sun.directional_shadow_max_distance = 180.0
     add_child(sun)
 
-    _box(self, "VaultFloor", Vector3(0, -0.35, 0), Vector3(30, 0.7, 30), Color(0.19, 0.20, 0.23))
-    for x in range(-14, 15, 2):
-        _visual_box(self, "FloorSeamX", Vector3(float(x), 0.012, 0), Vector3(0.018, 0.012, 29.5), dark_metal)
-    for z in range(-14, 15, 2):
-        _visual_box(self, "FloorSeamZ", Vector3(0, 0.013, float(z)), Vector3(29.5, 0.012, 0.018), dark_metal)
+    _box(self, "VaultFloor", Vector3(0, -0.35, 0), Vector3(150, 0.7, 150), Color(0.12, 0.15, 0.20))
+    for x in range(-74, 75, 2):
+        _visual_box(self, "FloorSeamX", Vector3(float(x), 0.012, 0), Vector3(0.018, 0.012, 149.5), dark_metal)
+    for z in range(-74, 75, 2):
+        _visual_box(self, "FloorSeamZ", Vector3(0, 0.013, float(z)), Vector3(149.5, 0.012, 0.018), dark_metal)
 
-    _box(self, "LeftWall", Vector3(-15, 4, 0), Vector3(0.5, 8, 30), Color(0.25, 0.27, 0.32))
-    _box(self, "RightWall", Vector3(15, 4, 0), Vector3(0.5, 8, 30), Color(0.25, 0.27, 0.32))
-    _box(self, "BackWall", Vector3(0, 4, -15), Vector3(30, 8, 0.5), Color(0.23, 0.25, 0.30))
-    _box(self, "FrontWall", Vector3(0, 4, 15), Vector3(30, 8, 0.5), Color(0.23, 0.25, 0.30))
+    _box(self, "LeftWall", Vector3(-75, 20, 0), Vector3(0.8, 40, 150), Color(0.25, 0.27, 0.32))
+    _box(self, "RightWall", Vector3(75, 20, 0), Vector3(0.8, 40, 150), Color(0.25, 0.27, 0.32))
+    _box(self, "BackWall", Vector3(0, 20, -75), Vector3(150, 40, 0.8), Color(0.23, 0.25, 0.30))
+    _box(self, "FrontWall", Vector3(0, 20, 75), Vector3(150, 40, 0.8), Color(0.23, 0.25, 0.30))
 
-    for x in range(-13, 14, 2):
-        for y in range(1, 8, 2):
-            _visual_box(self, "WallPanel", Vector3(float(x), float(y), -14.72), Vector3(1.82, 1.78, 0.08), wall_panel)
-            _visual_box(self, "PanelRivet", Vector3(float(x) - 0.72, float(y) - 0.65, -14.64), Vector3(0.07, 0.07, 0.025), dark_metal)
+    for x in range(-73, 74, 4):
+        for y in range(3, 39, 4):
+            _visual_box(self, "WallPanel", Vector3(float(x), float(y), -74.48), Vector3(3.5, 3.3, 0.12), wall_panel)
+            _visual_box(self, "PanelRivet", Vector3(float(x) - 1.35, float(y) - 1.25, -74.38), Vector3(0.16, 0.16, 0.04), dark_metal)
     for side in [-1.0, 1.0]:
-        _visual_box(self, "RedSafetyPipe", Vector3(side * 14.55, 3.0, 0), Vector3(0.12, 0.12, 29.0), red_pipe)
-        _visual_box(self, "PipeSupport", Vector3(side * 14.45, 2.65, 0), Vector3(0.18, 0.7, 0.18), dark_metal)
-        for z in range(-12, 13, 4):
-            _visual_box(self, "WallRib", Vector3(side * 14.68, 4.0, float(z)), Vector3(0.12, 7.5, 0.18), dark_metal)
+        _visual_box(self, "RedSafetyPipe", Vector3(side * 74.45, 8.0, 0), Vector3(0.22, 0.22, 149.0), red_pipe)
+        _visual_box(self, "PipeSupport", Vector3(side * 74.35, 7.0, 0), Vector3(0.3, 1.8, 0.3), dark_metal)
+        for z in range(-72, 73, 8):
+            _visual_box(self, "WallRib", Vector3(side * 74.55, 20.0, float(z)), Vector3(0.22, 38.0, 0.35), dark_metal)
 
-    _box(self, "Ceiling", Vector3(0, 8.15, 0), Vector3(30, 0.35, 30), Color(0.15, 0.17, 0.21))
-    for x in range(-12, 13, 4):
-        _visual_box(self, "CeilingBeam", Vector3(float(x), 7.92, 0), Vector3(0.16, 0.22, 29.0), dark_metal)
-    for z in range(-12, 13, 4):
-        _visual_box(self, "CeilingBeam", Vector3(0, 7.92, float(z)), Vector3(29.0, 0.22, 0.16), dark_metal)
-    for x in range(-10, 11, 5):
-        for z in range(-10, 11, 5):
-            _visual_box(self, "CeilingLightPanel", Vector3(float(x), 7.70, float(z)), Vector3(2.3, 0.07, 1.35), warm_light)
+    _box(self, "Ceiling", Vector3(0, 40.15, 0), Vector3(150, 0.5, 150), Color(0.15, 0.17, 0.21))
+    for x in range(-70, 71, 10):
+        _visual_box(self, "CeilingBeam", Vector3(float(x), 39.75, 0), Vector3(0.3, 0.4, 149.0), dark_metal)
+    for z in range(-70, 71, 10):
+        _visual_box(self, "CeilingBeam", Vector3(0, 39.75, float(z)), Vector3(149.0, 0.4, 0.3), dark_metal)
+    for x in range(-65, 66, 15):
+        for z in range(-65, 66, 15):
+            _visual_box(self, "CeilingLightPanel", Vector3(float(x), 39.45, float(z)), Vector3(5.5, 0.12, 3.2), warm_light)
             var lamp := OmniLight3D.new()
-            lamp.position = Vector3(float(x), 7.25, float(z))
+            lamp.position = Vector3(float(x), 38.7, float(z))
             lamp.light_color = Color(1.0, 0.78, 0.52)
             lamp.light_energy = 1.25
-            lamp.omni_range = 8.5
+            lamp.omni_range = 22.0
             lamp.shadow_enabled = false
             add_child(lamp)
 
@@ -230,14 +232,14 @@ func _build_player() -> void:
     camera.fov = 82.0
     player.add_child(camera)
 
-    var hand_rig := Node3D.new()
+    hand_rig = Node3D.new()
     hand_rig.name = "FirstPersonHand"
     hand_rig.position = Vector3(0.48, -0.43, -0.72)
     camera.add_child(hand_rig)
     var skin := _mat(Color(0.70, 0.43, 0.27), 0.0)
     skin.roughness = 0.82
-    var sleeve := _mat(Color(0.025, 0.12, 0.20), 0.15)
-    var cuff := _mat(Color(0.08, 0.78, 0.78), 0.22)
+    var sleeve := _mat(Color(0.025, 0.03, 0.045), 0.12)
+    var cuff := _mat(Color(0.92, 0.94, 0.98), 0.08)
     var arm := MeshInstance3D.new()
     var arm_mesh := CapsuleMesh.new()
     arm_mesh.radius = 0.13
@@ -247,6 +249,21 @@ func _build_player() -> void:
     arm.rotation.z = deg_to_rad(-34)
     arm.position = Vector3(0.02, -0.12, 0.08)
     hand_rig.add_child(arm)
+    var torso := MeshInstance3D.new()
+    var torso_mesh := BoxMesh.new()
+    torso_mesh.size = Vector3(0.62, 0.58, 0.24)
+    torso.mesh = torso_mesh
+    torso.material_override = sleeve
+    torso.position = Vector3(-0.08, -0.53, 0.30)
+    hand_rig.add_child(torso)
+    for stripe_index in range(4):
+        var stripe := MeshInstance3D.new()
+        var stripe_mesh := BoxMesh.new()
+        stripe_mesh.size = Vector3(0.64, 0.045, 0.012)
+        stripe.mesh = stripe_mesh
+        stripe.material_override = cuff
+        stripe.position = Vector3(-0.08, -0.32 - float(stripe_index) * 0.13, 0.17)
+        hand_rig.add_child(stripe)
     var cuff_mesh := MeshInstance3D.new()
     var cuff_shape := CylinderMesh.new()
     cuff_shape.top_radius = 0.145
@@ -277,6 +294,22 @@ func _build_player() -> void:
         finger_mesh.rotation.x = deg_to_rad(-24)
         hand_rig.add_child(finger_mesh)
     _update_held_tool()
+
+
+
+func _play_reach_animation() -> void:
+    if hand_rig == null:
+        return
+    if reach_tween and reach_tween.is_running():
+        reach_tween.kill()
+    hand_rig.position = Vector3(0.48, -0.43, -0.72)
+    hand_rig.rotation = Vector3.ZERO
+    reach_tween = create_tween()
+    reach_tween.tween_property(hand_rig, "position", Vector3(0.30, -0.72, -1.02), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    reach_tween.parallel().tween_property(hand_rig, "rotation_degrees", Vector3(-24, -8, -14), 0.18)
+    reach_tween.tween_interval(0.06)
+    reach_tween.tween_property(hand_rig, "position", Vector3(0.48, -0.43, -0.72), 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    reach_tween.parallel().tween_property(hand_rig, "rotation", Vector3.ZERO, 0.24)
 
 
 func _held_cylinder(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -397,6 +430,7 @@ func _unhandled_input(event: InputEvent) -> void:
         camera.rotation.x = clampf(camera.rotation.x, deg_to_rad(-85), deg_to_rad(85))
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+            _play_reach_animation()
             _try_collect()
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:

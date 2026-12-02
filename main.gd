@@ -350,7 +350,9 @@ func _build_thief_character() -> void:
     player.add_child(body)
     _visual_box(body, "StripedJacket", Vector3(0, 1.20, 0), Vector3(0.72, 0.78, 0.34), black)
     for stripe_y in range(0, 6):
-        _visual_box(body, "JacketWhiteStripe", Vector3(0, 0.91 + float(stripe_y) * 0.115, -0.176), Vector3(0.73, 0.045, 0.025), white)
+        var stripe_height := 0.91 + float(stripe_y) * 0.115
+        _visual_box(body, "JacketWhiteStripeFront", Vector3(0, stripe_height, -0.176), Vector3(0.73, 0.045, 0.025), white)
+        _visual_box(body, "JacketWhiteStripeBack", Vector3(0, stripe_height, 0.176), Vector3(0.73, 0.045, 0.025), white)
     _visual_box(body, "Belt", Vector3(0, 0.78, -0.01), Vector3(0.70, 0.09, 0.37), boots)
     _visual_box(body, "LeftTrouser", Vector3(-0.19, 0.39, 0), Vector3(0.29, 0.70, 0.31), black)
     _visual_box(body, "RightTrouser", Vector3(0.19, 0.39, 0), Vector3(0.29, 0.70, 0.31), black)

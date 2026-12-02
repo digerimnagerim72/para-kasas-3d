@@ -442,7 +442,7 @@ func _buy_tool() -> void:
         _set_status("Bütün aletler açıldı.")
         return
     var next := tool_level + 1
-    var cost := TOOL_COST[next]
+    var cost: int = int(TOOL_COST[next])
     if wallet < cost:
         _set_status("Yeterli paran yok.")
         return

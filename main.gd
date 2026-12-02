@@ -9,6 +9,7 @@ const TOOL_COST := [0, 80000, 300000, 900000]
 var player: CharacterBody3D
 var camera: Camera3D
 var held_tool_root: Node3D
+var vacuum_pull_timer := 0.0
 var wallet := 0
 var carried := 0
 var vault_cash := START_CASH
@@ -342,10 +343,12 @@ func _update_held_tool() -> void:
             _held_cylinder(held_tool_root, "ShovelGrip", Vector3(0.02, 0.32, 0.08), 0.055, 0.20, plastic, Vector3(deg_to_rad(18), 0, deg_to_rad(-12)))
             _held_box(held_tool_root, "ShovelBlade", Vector3(-0.02, -0.43, -0.04), Vector3(0.34, 0.26, 0.045), metal, Vector3(deg_to_rad(-12), 0, deg_to_rad(-8)))
         3:
-            _held_cylinder(held_tool_root, "BroomHandle", Vector3(0, 0.0, 0), 0.028, 0.92, wood, Vector3(deg_to_rad(20), 0, deg_to_rad(-10)))
-            _held_box(held_tool_root, "BroomHead", Vector3(-0.03, -0.48, -0.02), Vector3(0.43, 0.12, 0.18), plastic)
-            for i in range(9):
-                _held_box(held_tool_root, "Bristle", Vector3(-0.22 + float(i) * 0.047, -0.60, -0.02), Vector3(0.025, 0.16, 0.14), bristle)
+            _held_box(held_tool_root, "VacuumMotor", Vector3(0.0, -0.10, 0.02), Vector3(0.34, 0.42, 0.28), yellow)
+            _held_cylinder(held_tool_root, "VacuumMotorCap", Vector3(0.0, 0.13, 0.02), 0.16, 0.08, metal)
+            _held_cylinder(held_tool_root, "VacuumHandle", Vector3(0.0, 0.30, 0.02), 0.035, 0.30, plastic)
+            _held_cylinder(held_tool_root, "VacuumTube", Vector3(-0.05, -0.38, -0.10), 0.025, 0.72, metal, Vector3(deg_to_rad(20), 0, deg_to_rad(-10)))
+            _held_box(held_tool_root, "VacuumNozzle", Vector3(-0.12, -0.68, -0.28), Vector3(0.48, 0.10, 0.22), plastic)
+            _held_box(held_tool_root, "VacuumLight", Vector3(-0.12, -0.62, -0.17), Vector3(0.28, 0.025, 0.025), _mat(Color(0.12, 0.85, 1.0), 0.1))
 
 func _physics_process(delta: float) -> void:
     if player == null:
@@ -383,6 +386,8 @@ func _process(_delta: float) -> void:
         if earned > 0:
             _log("Drone kazancı: $" + _money(earned))
     _animate_drones(now)
+    if active_tool == 3 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        _vacuum_pull(_delta)
     _refresh_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -402,25 +407,34 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _spawn_initial_cash() -> void:
     randomize()
+    # Place bundles in a low compact pile; rigid-body physics settles them naturally.
     for i in range(190):
-        var x := randf_range(-10.5, 5.8)
-        var z := randf_range(-8.0, 5.5)
-        var center := Vector2(-2.0, -1.0)
-        var distance := Vector2(x, z).distance_to(center)
-        var mound_height := maxf(0.0, 1.45 - distance * 0.12)
-        var y := 0.10 + mound_height + randf_range(0.0, 0.48)
+        var column := i % 16
+        var row := int(i / 16)
+        var x := -8.0 + float(column) * 0.82 + randf_range(-0.12, 0.12)
+        var z := -6.0 + float(row) * 0.82 + randf_range(-0.12, 0.12)
+        var y := 0.38 + float(row % 3) * 0.16 + randf_range(0.0, 0.06)
         _spawn_bundle(Vector3(x, y, z), BUNDLE_VALUE)
 
 func _spawn_bundle(pos: Vector3, amount: int) -> void:
-    var body := StaticBody3D.new()
+    var body := RigidBody3D.new()
     body.name = "CashBundle"
     body.position = pos
     body.rotation.y = randf_range(-PI, PI)
     body.rotation.z = randf_range(-0.10, 0.10)
+    body.mass = 0.18
+    body.gravity_scale = 1.0
+    body.linear_damp = 1.8
+    body.angular_damp = 3.0
     body.collision_layer = 2
-    body.collision_mask = 0
+    body.collision_mask = 1 | 2
+    body.can_sleep = true
     body.set_meta("cash_amount", amount)
     body.add_to_group("money_bundles")
+    var physics_material := PhysicsMaterial.new()
+    physics_material.friction = 0.92
+    physics_material.bounce = 0.02
+    body.physics_material_override = physics_material
     add_child(body)
 
     var bill_green := _mat(Color(0.19, 0.52, 0.22), 0.0)
@@ -465,25 +479,81 @@ func _spawn_bundle(pos: Vector3, amount: int) -> void:
     body.add_child(collision)
 
 func _try_collect() -> void:
-    var start := camera.global_position
-    var finish := start - camera.global_transform.basis.z * 7.0
-    var query := PhysicsRayQueryParameters3D.create(start, finish)
-    query.exclude = [player.get_rid()]
-    query.collision_mask = 2
-    var hit := get_world_3d().direct_space_state.intersect_ray(query)
-    if hit.is_empty():
+    if active_tool == 3:
+        _vacuum_pull(0.18)
         return
-    var obj: Object = hit["collider"]
-    if not obj is StaticBody3D or not obj.has_meta("cash_amount"):
-        return
-    var amount := int(obj.get_meta("cash_amount"))
+    var max_range := 2.0 if active_tool == 1 else (3.0 if active_tool == 2 else 2.2)
+    var max_items := 2 if active_tool == 1 else (4 if active_tool == 2 else 1)
+    var forward := -camera.global_transform.basis.z
+    var candidates: Array[Node] = []
+    for item in get_tree().get_nodes_in_group("money_bundles"):
+        if not is_instance_valid(item):
+            continue
+        var offset: Vector3 = item.global_position - camera.global_position
+        var distance := offset.length()
+        if distance > max_range:
+            continue
+        if distance > 0.1 and forward.dot(offset.normalized()) < 0.25:
+            continue
+        candidates.append(item)
+    candidates.sort_custom(func(a: Node, b: Node) -> bool:
+        return camera.global_position.distance_squared_to(a.global_position) < camera.global_position.distance_squared_to(b.global_position)
+    )
+    var collected := 0
+    var total := 0
+    for item in candidates:
+        if collected >= max_items:
+            break
+        var value := int(item.get_meta("cash_amount"))
+        if _collect_bundle(item):
+            collected += 1
+            total += value
+    if collected > 0:
+        _log(TOOL_NAMES[active_tool] + " ile $" + _money(total) + " topladın.")
+    else:
+        _set_status("Para yığınına yaklaş ve sol tıkla.")
+
+
+func _collect_bundle(item: Node) -> bool:
+    if not is_instance_valid(item) or not item.has_meta("cash_amount"):
+        return false
+    var amount := int(item.get_meta("cash_amount"))
     if carried + amount > _capacity():
-        _set_status("Çantan dolu! Öğütücüye para taşı.")
-        return
+        _set_status("Taşıma kapasitesi doldu! Öğütücüye para götür.")
+        return false
     carried += amount
     vault_cash = maxi(0, vault_cash - amount)
-    obj.queue_free()
-    _log("$" + _money(amount) + " topladın.")
+    item.queue_free()
+    return true
+
+func _vacuum_pull(delta: float) -> void:
+    vacuum_pull_timer -= delta
+    var forward := -camera.global_transform.basis.z
+    var collected_value := 0
+    for item in get_tree().get_nodes_in_group("money_bundles"):
+        if not is_instance_valid(item) or not item is RigidBody3D:
+            continue
+        var offset: Vector3 = camera.global_position - item.global_position
+        var distance := offset.length()
+        if distance > 6.0 or distance < 0.05:
+            continue
+        var toward_player := offset.normalized()
+        if forward.dot(-toward_player) < 0.35:
+            continue
+        if distance < 1.25:
+            var value := int(item.get_meta("cash_amount"))
+            if _collect_bundle(item):
+                collected_value += value
+            if carried >= _capacity():
+                _set_status("Süpürge haznesi doldu! Öğütücüye boşalt.")
+                return
+        else:
+            var body := item as RigidBody3D
+            body.sleeping = false
+            body.apply_central_force(toward_player * 22.0 * body.mass)
+    if collected_value > 0:
+        _log("Elektrikli süpürge $" + _money(collected_value) + " değerinde para çekti.")
+
 
 func _deposit_money() -> void:
     if player.global_position.distance_to(grinder_position) > 4.5:

@@ -174,6 +174,17 @@ func _build_world() -> void:
         for z in range(-72, 73, 8):
             _visual_box(self, "WallRib", Vector3(side * 74.55, 20.0, float(z)), Vector3(0.22, 38.0, 0.35), dark_metal)
 
+    var neon_cyan := _mat(Color(0.02, 0.82, 0.95), 0.35)
+    var neon_magenta := _mat(Color(0.95, 0.08, 0.52), 0.25)
+    var neon_lime := _mat(Color(0.62, 0.95, 0.08), 0.2)
+    var vivid_gold := _mat(Color(1.0, 0.62, 0.04), 0.35)
+    for side in [-1.0, 1.0]:
+        for z in range(-68, 69, 12):
+            var panel_material: Material = neon_cyan if int((z + 68) / 12) % 3 == 0 else (neon_magenta if int((z + 68) / 12) % 3 == 1 else neon_lime)
+            _visual_box(self, "ColorWallPanel", Vector3(side * 74.48, 18.0, float(z)), Vector3(0.10, 5.8, 8.5), panel_material)
+            _visual_box(self, "WallChevronUpper", Vector3(side * 74.36, 24.0, float(z)), Vector3(0.14, 0.22, 5.8), vivid_gold, Vector3(0, 0, deg_to_rad(24)))
+            _visual_box(self, "WallChevronLower", Vector3(side * 74.36, 12.0, float(z)), Vector3(0.14, 0.22, 5.8), vivid_gold, Vector3(0, 0, deg_to_rad(-24)))
+
     _box(self, "Ceiling", Vector3(0, 40.15, 0), Vector3(150, 0.5, 150), Color(0.15, 0.17, 0.21))
     for x in range(-70, 71, 10):
         _visual_box(self, "CeilingBeam", Vector3(float(x), 39.75, 0), Vector3(0.3, 0.4, 149.0), dark_metal)

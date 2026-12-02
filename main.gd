@@ -86,35 +86,133 @@ func _box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color:
         body.add_child(collision)
     return body
 
+
+
+func _visual_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+    var mesh_instance := MeshInstance3D.new()
+    mesh_instance.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    mesh_instance.material_override = material
+    mesh_instance.position = pos
+    mesh_instance.rotation = rot
+    parent.add_child(mesh_instance)
+    return mesh_instance
+
+func _visual_cylinder(parent: Node3D, node_name: String, pos: Vector3, radius: float, height: float, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+    var mesh_instance := MeshInstance3D.new()
+    mesh_instance.name = node_name
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius
+    mesh.height = height
+    mesh.radial_segments = 24
+    mesh_instance.mesh = mesh
+    mesh_instance.material_override = material
+    mesh_instance.position = pos
+    mesh_instance.rotation = rot
+    parent.add_child(mesh_instance)
+    return mesh_instance
+
 func _build_world() -> void:
-    var light := DirectionalLight3D.new()
-    light.rotation_degrees = Vector3(-50, -25, 0)
-    light.light_energy = 1.15
-    light.shadow_enabled = true
-    add_child(light)
-    var fill := OmniLight3D.new()
-    fill.position = Vector3(0, 5, -8)
-    fill.light_energy = 2.0
-    fill.omni_range = 22.0
-    add_child(fill)
-    _box(self, "Floor", Vector3(0, -0.3, 0), Vector3(30, 0.6, 30), Color(0.12, 0.14, 0.17))
-    _box(self, "LeftWall", Vector3(-15, 4, 0), Vector3(0.5, 8, 30), Color(0.22, 0.24, 0.28))
-    _box(self, "RightWall", Vector3(15, 4, 0), Vector3(0.5, 8, 30), Color(0.22, 0.24, 0.28))
-    _box(self, "BackWall", Vector3(0, 4, -15), Vector3(30, 8, 0.5), Color(0.19, 0.21, 0.25))
-    _box(self, "FrontWall", Vector3(0, 4, 15), Vector3(30, 8, 0.5), Color(0.19, 0.21, 0.25))
-    _box(self, "GrinderBody", grinder_position + Vector3(0, 0.7, 0), Vector3(3.4, 1.4, 2.2), Color(0.65, 0.12, 0.08))
-    _box(self, "GrinderMouth", grinder_position + Vector3(0, 1.5, 0), Vector3(2.5, 0.25, 1.6), Color(0.035, 0.04, 0.05))
-    var grinder_light := OmniLight3D.new()
-    grinder_light.position = grinder_position + Vector3(0, 2.3, 0)
-    grinder_light.light_color = Color(1.0, 0.18, 0.06)
-    grinder_light.light_energy = 1.8
-    grinder_light.omni_range = 5.0
-    add_child(grinder_light)
+    var environment_node := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_COLOR
+    environment.background_color = Color(0.075, 0.09, 0.12)
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.55, 0.61, 0.72)
+    environment.ambient_light_energy = 0.72
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.glow_enabled = true
+    environment.glow_intensity = 0.35
+    environment.ssao_enabled = true
+    environment.ssao_radius = 2.0
+    environment.ssao_intensity = 1.4
+    environment_node.environment = environment
+    add_child(environment_node)
+
+    var concrete := _mat(Color(0.22, 0.24, 0.29))
+    concrete.roughness = 0.88
+    var dark_metal := _mat(Color(0.075, 0.09, 0.12), 0.78)
+    dark_metal.roughness = 0.34
+    var wall_panel := _mat(Color(0.31, 0.34, 0.40), 0.22)
+    wall_panel.roughness = 0.72
+    var red_pipe := _mat(Color(0.72, 0.095, 0.045), 0.42)
+    var warm_light := _mat(Color(1.0, 0.82, 0.52), 0.05)
+    warm_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-48, -28, 0)
+    sun.light_energy = 1.05
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 38.0
+    add_child(sun)
+
+    _box(self, "VaultFloor", Vector3(0, -0.35, 0), Vector3(30, 0.7, 30), Color(0.19, 0.20, 0.23))
+    for x in range(-14, 15, 2):
+        _visual_box(self, "FloorSeamX", Vector3(float(x), 0.012, 0), Vector3(0.018, 0.012, 29.5), dark_metal)
+    for z in range(-14, 15, 2):
+        _visual_box(self, "FloorSeamZ", Vector3(0, 0.013, float(z)), Vector3(29.5, 0.012, 0.018), dark_metal)
+
+    _box(self, "LeftWall", Vector3(-15, 4, 0), Vector3(0.5, 8, 30), Color(0.25, 0.27, 0.32))
+    _box(self, "RightWall", Vector3(15, 4, 0), Vector3(0.5, 8, 30), Color(0.25, 0.27, 0.32))
+    _box(self, "BackWall", Vector3(0, 4, -15), Vector3(30, 8, 0.5), Color(0.23, 0.25, 0.30))
+    _box(self, "FrontWall", Vector3(0, 4, 15), Vector3(30, 8, 0.5), Color(0.23, 0.25, 0.30))
+
+    for x in range(-13, 14, 2):
+        for y in range(1, 8, 2):
+            _visual_box(self, "WallPanel", Vector3(float(x), float(y), -14.72), Vector3(1.82, 1.78, 0.08), wall_panel)
+            _visual_box(self, "PanelRivet", Vector3(float(x) - 0.72, float(y) - 0.65, -14.64), Vector3(0.07, 0.07, 0.025), dark_metal)
+    for side in [-1.0, 1.0]:
+        _visual_box(self, "RedSafetyPipe", Vector3(side * 14.55, 3.0, 0), Vector3(0.12, 0.12, 29.0), red_pipe)
+        _visual_box(self, "PipeSupport", Vector3(side * 14.45, 2.65, 0), Vector3(0.18, 0.7, 0.18), dark_metal)
+        for z in range(-12, 13, 4):
+            _visual_box(self, "WallRib", Vector3(side * 14.68, 4.0, float(z)), Vector3(0.12, 7.5, 0.18), dark_metal)
+
+    _box(self, "Ceiling", Vector3(0, 8.15, 0), Vector3(30, 0.35, 30), Color(0.15, 0.17, 0.21))
+    for x in range(-12, 13, 4):
+        _visual_box(self, "CeilingBeam", Vector3(float(x), 7.92, 0), Vector3(0.16, 0.22, 29.0), dark_metal)
+    for z in range(-12, 13, 4):
+        _visual_box(self, "CeilingBeam", Vector3(0, 7.92, float(z)), Vector3(29.0, 0.22, 0.16), dark_metal)
+    for x in range(-10, 11, 5):
+        for z in range(-10, 11, 5):
+            _visual_box(self, "CeilingLightPanel", Vector3(float(x), 7.70, float(z)), Vector3(2.3, 0.07, 1.35), warm_light)
+            var lamp := OmniLight3D.new()
+            lamp.position = Vector3(float(x), 7.25, float(z))
+            lamp.light_color = Color(1.0, 0.78, 0.52)
+            lamp.light_energy = 1.25
+            lamp.omni_range = 8.5
+            lamp.shadow_enabled = false
+            add_child(lamp)
+
+    var machine_blue := _mat(Color(0.055, 0.16, 0.34), 0.72)
+    var machine_yellow := _mat(Color(1.0, 0.62, 0.035), 0.35)
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.18, 0.55, 0.72, 0.32)
+    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    glass.metallic = 0.25
+    glass.roughness = 0.12
+    _visual_box(self, "CrusherMain", grinder_position + Vector3(0, 1.05, 0), Vector3(4.3, 2.1, 2.4), machine_blue)
+    _visual_box(self, "CrusherYellowFrame", grinder_position + Vector3(0, 2.12, 1.23), Vector3(4.0, 1.55, 0.12), machine_yellow)
+    _visual_box(self, "CrusherWindow", grinder_position + Vector3(0, 2.12, 1.31), Vector3(3.55, 1.13, 0.035), glass)
+    for i in range(11):
+        _visual_cylinder(self, "CrusherRoller", grinder_position + Vector3(-1.55 + float(i) * 0.31, 2.1, 1.39), 0.095, 1.0, dark_metal, Vector3(deg_to_rad(90), 0, 0))
+    _visual_box(self, "CrusherMouth", grinder_position + Vector3(0, 1.0, 1.28), Vector3(3.5, 0.24, 0.16), dark_metal)
+    _visual_box(self, "CrusherControlPanel", grinder_position + Vector3(0, 0.55, 1.26), Vector3(2.5, 0.24, 0.12), _mat(Color(0.08, 0.75, 0.64), 0.35))
+    _visual_box(self, "HazardStripe", grinder_position + Vector3(0, 0.12, 1.24), Vector3(4.0, 0.18, 0.08), machine_yellow)
+    var machine_light := OmniLight3D.new()
+    machine_light.position = grinder_position + Vector3(0, 3.0, 0.2)
+    machine_light.light_color = Color(0.2, 0.75, 1.0)
+    machine_light.light_energy = 1.6
+    machine_light.omni_range = 6.0
+    add_child(machine_light)
+
 
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
-    player.position = Vector3(0, 0, 11)
+    player.position = Vector3(8.5, 0, 10.5)
     add_child(player)
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
@@ -123,10 +221,59 @@ func _build_player() -> void:
     collision.shape = capsule
     collision.position.y = 0.9
     player.add_child(collision)
+
     camera = Camera3D.new()
-    camera.position = Vector3(0, 1.55, 0)
+    camera.position = Vector3(0, 1.58, 0)
     camera.current = true
+    camera.fov = 82.0
     player.add_child(camera)
+
+    var hand_rig := Node3D.new()
+    hand_rig.name = "FirstPersonHand"
+    hand_rig.position = Vector3(0.48, -0.43, -0.72)
+    camera.add_child(hand_rig)
+    var skin := _mat(Color(0.70, 0.43, 0.27), 0.0)
+    skin.roughness = 0.82
+    var sleeve := _mat(Color(0.025, 0.12, 0.20), 0.15)
+    var cuff := _mat(Color(0.08, 0.78, 0.78), 0.22)
+    var arm := MeshInstance3D.new()
+    var arm_mesh := CapsuleMesh.new()
+    arm_mesh.radius = 0.13
+    arm_mesh.height = 0.72
+    arm.mesh = arm_mesh
+    arm.material_override = sleeve
+    arm.rotation.z = deg_to_rad(-34)
+    arm.position = Vector3(0.02, -0.12, 0.08)
+    hand_rig.add_child(arm)
+    var cuff_mesh := MeshInstance3D.new()
+    var cuff_shape := CylinderMesh.new()
+    cuff_shape.top_radius = 0.145
+    cuff_shape.bottom_radius = 0.145
+    cuff_shape.height = 0.16
+    cuff_mesh.mesh = cuff_shape
+    cuff_mesh.material_override = cuff
+    cuff_mesh.rotation.z = deg_to_rad(-34)
+    cuff_mesh.position = Vector3(0.13, -0.30, 0.04)
+    hand_rig.add_child(cuff_mesh)
+    var palm := MeshInstance3D.new()
+    var palm_mesh := SphereMesh.new()
+    palm_mesh.radius = 0.17
+    palm_mesh.height = 0.24
+    palm.mesh = palm_mesh
+    palm.material_override = skin
+    palm.position = Vector3(0.22, -0.43, -0.02)
+    palm.scale = Vector3(1.0, 0.65, 1.35)
+    hand_rig.add_child(palm)
+    for finger in range(4):
+        var finger_mesh := MeshInstance3D.new()
+        var finger_shape := CapsuleMesh.new()
+        finger_shape.radius = 0.045
+        finger_shape.height = 0.22
+        finger_mesh.mesh = finger_shape
+        finger_mesh.material_override = skin
+        finger_mesh.position = Vector3(0.12 + float(finger) * 0.085, -0.48, -0.17)
+        finger_mesh.rotation.x = deg_to_rad(-24)
+        hand_rig.add_child(finger_mesh)
 
 func _physics_process(delta: float) -> void:
     if player == null:
@@ -180,11 +327,70 @@ func _unhandled_input(event: InputEvent) -> void:
         elif event.keycode == KEY_F2:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 
+
 func _spawn_initial_cash() -> void:
-    for i in range(80):
-        var col := i % 8
-        var row := int(i / 8)
-        _spawn_bundle(Vector3(-8.4 + col * 2.4, 0.13, -8.0 + row * 1.8), BUNDLE_VALUE)
+    randomize()
+    for i in range(190):
+        var x := randf_range(-10.5, 5.8)
+        var z := randf_range(-8.0, 5.5)
+        var center := Vector2(-2.0, -1.0)
+        var distance := Vector2(x, z).distance_to(center)
+        var mound_height := maxf(0.0, 1.45 - distance * 0.12)
+        var y := 0.10 + mound_height + randf_range(0.0, 0.48)
+        _spawn_bundle(Vector3(x, y, z), BUNDLE_VALUE)
+
+func _spawn_bundle(pos: Vector3, amount: int) -> void:
+    var body := StaticBody3D.new()
+    body.name = "CashBundle"
+    body.position = pos
+    body.rotation.y = randf_range(-PI, PI)
+    body.rotation.z = randf_range(-0.10, 0.10)
+    body.collision_layer = 2
+    body.collision_mask = 0
+    body.set_meta("cash_amount", amount)
+    body.add_to_group("money_bundles")
+    add_child(body)
+
+    var bill_green := _mat(Color(0.19, 0.52, 0.22), 0.0)
+    bill_green.roughness = 0.92
+    var bill_edge := _mat(Color(0.72, 0.78, 0.53), 0.0)
+    var band_mat := _mat(Color(0.86, 0.72, 0.34), 0.22)
+    var bundle := MeshInstance3D.new()
+    var bundle_mesh := BoxMesh.new()
+    bundle_mesh.size = Vector3(0.62, 0.15, 0.34)
+    bundle.mesh = bundle_mesh
+    bundle.material_override = bill_green
+    body.add_child(bundle)
+    for layer in range(3):
+        var paper_line := MeshInstance3D.new()
+        var line_mesh := BoxMesh.new()
+        line_mesh.size = Vector3(0.625, 0.012, 0.345)
+        paper_line.mesh = line_mesh
+        paper_line.material_override = bill_edge
+        paper_line.position.y = -0.055 + float(layer) * 0.052
+        body.add_child(paper_line)
+    var band := MeshInstance3D.new()
+    var band_mesh := BoxMesh.new()
+    band_mesh.size = Vector3(0.12, 0.158, 0.352)
+    band.mesh = band_mesh
+    band.material_override = band_mat
+    body.add_child(band)
+    var emblem := MeshInstance3D.new()
+    var emblem_mesh := CylinderMesh.new()
+    emblem_mesh.top_radius = 0.055
+    emblem_mesh.bottom_radius = 0.055
+    emblem_mesh.height = 0.008
+    emblem.mesh = emblem_mesh
+    emblem.material_override = bill_edge
+    emblem.position = Vector3(0, 0.079, 0)
+    emblem.rotation.x = deg_to_rad(90)
+    body.add_child(emblem)
+
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(0.68, 0.22, 0.39)
+    collision.shape = shape
+    body.add_child(collision)
 
 func _spawn_bundle(pos: Vector3, amount: int) -> void:
     var body := StaticBody3D.new()

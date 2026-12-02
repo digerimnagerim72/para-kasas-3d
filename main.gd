@@ -392,34 +392,6 @@ func _spawn_bundle(pos: Vector3, amount: int) -> void:
     collision.shape = shape
     body.add_child(collision)
 
-func _spawn_bundle(pos: Vector3, amount: int) -> void:
-    var body := StaticBody3D.new()
-    body.name = "CashBundle"
-    body.position = pos
-    body.collision_layer = 2
-    body.collision_mask = 0
-    body.set_meta("cash_amount", amount)
-    body.add_to_group("money_bundles")
-    add_child(body)
-    var mesh := MeshInstance3D.new()
-    var box_mesh := BoxMesh.new()
-    box_mesh.size = Vector3(0.65, 0.22, 0.42)
-    mesh.mesh = box_mesh
-    mesh.material_override = _mat(Color(0.04, 0.48, 0.20))
-    body.add_child(mesh)
-    var band := MeshInstance3D.new()
-    var band_mesh := BoxMesh.new()
-    band_mesh.size = Vector3(0.67, 0.05, 0.08)
-    band.mesh = band_mesh
-    band.position.y = 0.04
-    band.material_override = _mat(Color(0.95, 0.72, 0.2), 0.35)
-    body.add_child(band)
-    var collision := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(0.75, 0.35, 0.52)
-    collision.shape = shape
-    body.add_child(collision)
-
 func _try_collect() -> void:
     var start := camera.global_position
     var finish := start - camera.global_transform.basis.z * 7.0
